@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Documentation — bedrock[RTOS]</title>
+  <meta name="description" content="bedrock[RTOS] documentation: API reference, architecture, building, porting guide." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+
+  <header class="header">
+    <nav class="nav container">
+      <a href="../" class="nav-logo">bedrock<span>[RTOS]</span></a>
+      <ul class="nav-links">
+        <li><a href="./" class="active">Docs</a></li>
+        <li><a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener" class="nav-github">GitHub</a></li>
+      </ul>
+      <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="docs-hub">
+    <div class="container">
+      <div class="docs-hub-header">
+        <h1>Documentation</h1>
+        <p>Everything you need to understand, build, and extend bedrock[RTOS].</p>
+      </div>
+
+      <div class="doc-cards">
+        <a href="api-reference.html" class="doc-card">
+          <div class="doc-card-icon">{ }</div>
+          <div class="doc-card-body">
+            <h2>API Reference</h2>
+            <p>Complete reference for all public types and functions: kernel lifecycle, task management, time services, semaphores, mutexes, and message queues.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+
+        <a href="architecture.html" class="doc-card">
+          <div class="doc-card-icon">⬡</div>
+          <div class="doc-card-body">
+            <h2>Architecture</h2>
+            <p>Internals of bedrock[RTOS]: directory layout, scheduler, task management, time services, IPC, memory model, boot sequence, and context switch.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+
+        <a href="building.html" class="doc-card">
+          <div class="doc-card-icon">⚙</div>
+          <div class="doc-card-body">
+            <h2>Building</h2>
+            <p>Prerequisites, build instructions using the chorus build system, QEMU emulation, and compile-time configuration options.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+
+        <a href="porting-guide.html" class="doc-card">
+          <div class="doc-card-icon">⇄</div>
+          <div class="doc-card-body">
+            <h2>Porting Guide</h2>
+            <p>Step-by-step guide to adding support for a new architecture or board. Implement the HAL, startup code, linker script, and build targets.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+
+        <a href="stack-overflow-detection.html" class="doc-card">
+          <div class="doc-card-icon">⚠</div>
+          <div class="doc-card-body">
+            <h2>Stack Overflow Detection</h2>
+            <p>Canary-based stack overflow detection: how it works, the HAL interface, limitations, and testing techniques.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+
+        <a href="task-deletion.html" class="doc-card">
+          <div class="doc-card-icon">✕</div>
+          <div class="doc-card-body">
+            <h2>Task Deletion</h2>
+            <p>Task lifecycle management with <code>br_task_delete()</code>: TCB pool reuse, usage examples, safe deletion patterns, and limitations.</p>
+          </div>
+          <span class="doc-card-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <span class="nav-logo">bedrock<span>[RTOS]</span></span>
+          <p>A nanokernel RTOS with solid foundations.</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener">GitHub</a>
+          <a href="./">Docs</a>
+          <a href="https://github.com/bedrockRTOS/bedrock-core/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>Author: <strong>AnmiTaliDev</strong> &lt;<a href="mailto:anmitalidev@nuros.org">anmitalidev@nuros.org</a>&gt; · <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../script.js"></script>
+</body>
+</html>

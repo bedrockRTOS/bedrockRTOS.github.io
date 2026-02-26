@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Reference — bedrock[RTOS]</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+
+  <header class="header">
+    <nav class="nav container">
+      <a href="../" class="nav-logo">bedrock<span>[RTOS]</span></a>
+      <ul class="nav-links">
+        <li><a href="./">Docs</a></li>
+        <li><a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener" class="nav-github">GitHub</a></li>
+      </ul>
+      <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="doc-layout container">
+
+    <aside class="doc-sidebar">
+      <div class="sidebar-section">
+        <span class="sidebar-label">Documentation</span>
+        <ul>
+          <li><a href="api-reference.html" class="active">API Reference</a></li>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="building.html">Building</a></li>
+          <li><a href="porting-guide.html">Porting Guide</a></li>
+          <li><a href="stack-overflow-detection.html">Stack Overflow Detection</a></li>
+          <li><a href="task-deletion.html">Task Deletion</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <span class="sidebar-label">On this page</span>
+        <ul>
+          <li><a href="#types">Types</a></li>
+          <li><a href="#lifecycle">Kernel Lifecycle</a></li>
+          <li><a href="#tasks">Task Management</a></li>
+          <li><a href="#time">Time Services</a></li>
+          <li><a href="#semaphore">Semaphore</a></li>
+          <li><a href="#mutex">Mutex</a></li>
+          <li><a href="#mqueue">Message Queue</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="doc-content">
+      <div class="doc-breadcrumb"><a href="./">Docs</a> / API Reference</div>
+      <h1>API Reference</h1>
+      <p class="doc-lead">All public functions and types are declared in <code>include/bedrock/bedrock.h</code>.</p>
+
+      <!-- Types -->
+      <h2 id="types">Types</h2>
+
+      <h3><code>br_time_t</code></h3>
+      <pre><code class="language-c">typedef uint64_t br_time_t;</code></pre>
+      <p>64-bit microsecond timestamp. Range: ~584,000 years.</p>
+
+      <h4>Constants</h4>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Name</th><th>Value</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>BR_TIME_INFINITE</code></td><td><code>UINT64_MAX</code></td><td>Wait forever (no timeout)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Conversion macros</h4>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Macro</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>BR_USEC(us)</code></td><td>Microseconds to <code>br_time_t</code></td></tr>
+            <tr><td><code>BR_MSEC(ms)</code></td><td>Milliseconds to <code>br_time_t</code></td></tr>
+            <tr><td><code>BR_SEC(s)</code></td><td>Seconds to <code>br_time_t</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3><code>br_err_t</code></h3>
+      <pre><code class="language-c">typedef enum {
+    BR_OK            =  0,
+    BR_ERR_INVALID   = -1,
+    BR_ERR_NOMEM     = -2,
+    BR_ERR_TIMEOUT   = -3,
+    BR_ERR_BUSY      = -4,
+    BR_ERR_ISR       = -5,
+    BR_ERR_OVERFLOW  = -6,
+    BR_ERR_STACK_OVF = -7   /* Stack overflow detected */
+} br_err_t;</code></pre>
+
+      <h3><code>br_tid_t</code></h3>
+      <pre><code class="language-c">typedef uint8_t br_tid_t;</code></pre>
+      <p>Task identifier. Range: 0 to <code>CONFIG_MAX_TASKS - 1</code>.</p>
+
+      <h3><code>br_task_entry_t</code></h3>
+      <pre><code class="language-c">typedef void (*br_task_entry_t)(void *arg);</code></pre>
+      <p>Task entry point signature. The function receives the <code>arg</code> pointer passed to <code>br_task_create()</code>.</p>
+
+      <!-- Kernel Lifecycle -->
+      <h2 id="lifecycle">Kernel Lifecycle</h2>
+
+      <h3><code>br_kernel_init</code></h3>
+      <pre><code class="language-c">void br_kernel_init(void);</code></pre>
+      <p>Initialize the kernel. Must be called before any other bedrock API. Initializes the HAL, scheduler, and creates the idle task.</p>
+
+      <h3><code>br_kernel_start</code></h3>
+      <pre><code class="language-c">void br_kernel_start(void) __attribute__((noreturn));</code></pre>
+      <p>Start the scheduler. Picks the highest-priority ready task and begins execution. This function never returns.</p>
+
+      <!-- Task Management -->
+      <h2 id="tasks">Task Management</h2>
+
+      <h3><code>br_task_create</code></h3>
+      <pre><code class="language-c">br_err_t br_task_create(br_tid_t *tid,
+                        const char *name,
+                        br_task_entry_t entry,
+                        void *arg,
+                        uint8_t priority,
+                        void *stack,
+                        size_t stack_size);</code></pre>
+      <p>Create a new task.</p>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Parameter</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>tid</code></td><td>Output: task ID (may be <code>NULL</code> if not needed)</td></tr>
+            <tr><td><code>name</code></td><td>Task name (stored as pointer, not copied)</td></tr>
+            <tr><td><code>entry</code></td><td>Task entry point function</td></tr>
+            <tr><td><code>arg</code></td><td>Argument passed to entry function</td></tr>
+            <tr><td><code>priority</code></td><td>Priority level (0 = highest, <code>CONFIG_NUM_PRIORITIES - 1</code> = lowest)</td></tr>
+            <tr><td><code>stack</code></td><td>Pointer to caller-provided stack buffer</td></tr>
+            <tr><td><code>stack_size</code></td><td>Size of stack buffer in bytes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_INVALID</code> if parameters are invalid, <code>BR_ERR_NOMEM</code> if TCB pool is full.</p>
+
+      <h3><code>br_task_delete</code></h3>
+      <pre><code class="language-c">br_err_t br_task_delete(br_tid_t tid);</code></pre>
+      <p>Delete a task and return its TCB slot to the pool for reuse. Cannot delete the currently running task. See <a href="task-deletion.html">Task Deletion</a> for details.</p>
+
+      <h3><code>br_task_suspend</code></h3>
+      <pre><code class="language-c">br_err_t br_task_suspend(br_tid_t tid);</code></pre>
+      <p>Suspend a task. A suspended task is removed from the ready queue and will not be scheduled until resumed.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_INVALID</code> if <code>tid</code> is out of range.</p>
+
+      <h3><code>br_task_resume</code></h3>
+      <pre><code class="language-c">br_err_t br_task_resume(br_tid_t tid);</code></pre>
+      <p>Resume a previously suspended task.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_INVALID</code> if <code>tid</code> is invalid or task is not suspended.</p>
+
+      <h3><code>br_task_yield</code></h3>
+      <pre><code class="language-c">void br_task_yield(void);</code></pre>
+      <p>Voluntarily yield the CPU. The current task is moved to the back of its priority queue.</p>
+
+      <h3><code>br_task_self</code></h3>
+      <pre><code class="language-c">br_tid_t br_task_self(void);</code></pre>
+      <p>Get the task ID of the currently running task.</p>
+
+      <!-- Time Services -->
+      <h2 id="time">Time Services</h2>
+
+      <h3><code>br_sleep_us</code></h3>
+      <pre><code class="language-c">void br_sleep_us(br_time_t us);</code></pre>
+      <p>Block the current task for at least <code>us</code> microseconds. If <code>us</code> is 0, equivalent to <code>br_task_yield()</code>.</p>
+
+      <h3><code>br_sleep_ms</code></h3>
+      <pre><code class="language-c">static inline void br_sleep_ms(uint32_t ms);</code></pre>
+      <p>Block the current task for at least <code>ms</code> milliseconds.</p>
+
+      <h3><code>br_sleep_s</code></h3>
+      <pre><code class="language-c">static inline void br_sleep_s(uint32_t s);</code></pre>
+      <p>Block the current task for at least <code>s</code> seconds.</p>
+
+      <h3><code>br_uptime_us</code></h3>
+      <pre><code class="language-c">br_time_t br_uptime_us(void);</code></pre>
+      <p>Get the system uptime in microseconds since boot.</p>
+
+      <!-- Semaphore -->
+      <h2 id="semaphore">Semaphore</h2>
+
+      <h3><code>br_sem_init</code></h3>
+      <pre><code class="language-c">br_err_t br_sem_init(br_sem_t *sem, int32_t initial, int32_t max);</code></pre>
+      <p>Initialize a counting semaphore.</p>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Parameter</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>sem</code></td><td>Pointer to semaphore object</td></tr>
+            <tr><td><code>initial</code></td><td>Initial count (must be &gt;= 0 and &lt;= <code>max</code>)</td></tr>
+            <tr><td><code>max</code></td><td>Maximum count (must be &gt;= 1)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_INVALID</code> on bad parameters.</p>
+
+      <h3><code>br_sem_take</code></h3>
+      <pre><code class="language-c">br_err_t br_sem_take(br_sem_t *sem, br_time_t timeout);</code></pre>
+      <p>Decrement the semaphore. If count is 0, block until available or timeout expires. Pass <code>0</code> for non-blocking try, <code>BR_TIME_INFINITE</code> to wait forever.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_TIMEOUT</code> if would block and <code>timeout</code> is 0.</p>
+
+      <h3><code>br_sem_give</code></h3>
+      <pre><code class="language-c">br_err_t br_sem_give(br_sem_t *sem);</code></pre>
+      <p>Increment the semaphore. If tasks are waiting, the highest-priority waiter is unblocked instead.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_OVERFLOW</code> if count would exceed max.</p>
+
+      <!-- Mutex -->
+      <h2 id="mutex">Mutex</h2>
+      <p>Mutexes support priority inheritance — if a high-priority task blocks on a mutex held by a low-priority task, the owner's priority is temporarily raised.</p>
+
+      <h3><code>br_mutex_init</code></h3>
+      <pre><code class="language-c">br_err_t br_mutex_init(br_mutex_t *mtx);</code></pre>
+      <p>Initialize a mutex. Must not be called from ISR.</p>
+
+      <h3><code>br_mutex_lock</code></h3>
+      <pre><code class="language-c">br_err_t br_mutex_lock(br_mutex_t *mtx, br_time_t timeout);</code></pre>
+      <p>Lock the mutex. If already locked, block until available or timeout expires.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_TIMEOUT</code> if non-blocking and locked, <code>BR_ERR_ISR</code> if called from ISR.</p>
+
+      <h3><code>br_mutex_unlock</code></h3>
+      <pre><code class="language-c">br_err_t br_mutex_unlock(br_mutex_t *mtx);</code></pre>
+      <p>Unlock the mutex. Must be called by the owning task.</p>
+      <p><strong>Returns:</strong> <code>BR_OK</code> on success, <code>BR_ERR_INVALID</code> if caller is not the owner, <code>BR_ERR_ISR</code> if called from ISR.</p>
+
+      <!-- Message Queue -->
+      <h2 id="mqueue">Message Queue</h2>
+      <p>Fixed-size ring buffer for inter-task communication. Buffer is caller-provided.</p>
+
+      <h3><code>br_mqueue_init</code></h3>
+      <pre><code class="language-c">br_err_t br_mqueue_init(br_mqueue_t *mq, void *buffer,
+                        size_t msg_size, size_t max_msgs);</code></pre>
+      <p>Initialize a message queue.</p>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Parameter</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>mq</code></td><td>Pointer to message queue object</td></tr>
+            <tr><td><code>buffer</code></td><td>Pointer to caller-provided storage (<code>msg_size * max_msgs</code> bytes)</td></tr>
+            <tr><td><code>msg_size</code></td><td>Size of a single message in bytes</td></tr>
+            <tr><td><code>max_msgs</code></td><td>Maximum number of messages</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3><code>br_mqueue_send</code></h3>
+      <pre><code class="language-c">br_err_t br_mqueue_send(br_mqueue_t *mq, const void *msg, br_time_t timeout);</code></pre>
+      <p>Send a message. If the queue is full, block until space is available or timeout expires.</p>
+
+      <h3><code>br_mqueue_recv</code></h3>
+      <pre><code class="language-c">br_err_t br_mqueue_recv(br_mqueue_t *mq, void *msg, br_time_t timeout);</code></pre>
+      <p>Receive a message. If the queue is empty, block until a message arrives or timeout expires.</p>
+
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <span class="nav-logo">bedrock<span>[RTOS]</span></span>
+          <p>A nanokernel RTOS with solid foundations.</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener">GitHub</a>
+          <a href="./">Docs</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>Author: <strong>AnmiTaliDev</strong> &lt;<a href="mailto:anmitalidev@nuros.org">anmitalidev@nuros.org</a>&gt; · content: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, code: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="../script.js"></script>
+</body>
+</html>

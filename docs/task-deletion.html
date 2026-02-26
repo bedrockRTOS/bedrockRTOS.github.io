@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Deletion — bedrock[RTOS]</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+
+  <header class="header">
+    <nav class="nav container">
+      <a href="../" class="nav-logo">bedrock<span>[RTOS]</span></a>
+      <ul class="nav-links">
+        <li><a href="./">Docs</a></li>
+        <li><a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener" class="nav-github">GitHub</a></li>
+      </ul>
+      <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+  </header>
+
+  <div class="doc-layout container">
+
+    <aside class="doc-sidebar">
+      <div class="sidebar-section">
+        <span class="sidebar-label">Documentation</span>
+        <ul>
+          <li><a href="api-reference.html">API Reference</a></li>
+          <li><a href="architecture.html">Architecture</a></li>
+          <li><a href="building.html">Building</a></li>
+          <li><a href="porting-guide.html">Porting Guide</a></li>
+          <li><a href="stack-overflow-detection.html">Stack Overflow Detection</a></li>
+          <li><a href="task-deletion.html" class="active">Task Deletion</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <span class="sidebar-label">On this page</span>
+        <ul>
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#tcb-pool">TCB Pool Architecture</a></li>
+          <li><a href="#api">API</a></li>
+          <li><a href="#examples">Examples</a></li>
+          <li><a href="#details">Implementation Details</a></li>
+          <li><a href="#best-practices">Best Practices</a></li>
+          <li><a href="#limitations">Limitations</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="doc-content">
+      <div class="doc-breadcrumb"><a href="./">Docs</a> / Task Deletion</div>
+      <h1>Task Deletion</h1>
+
+      <h2 id="overview">Overview</h2>
+      <p>bedrock[RTOS] supports task deletion via <code>br_task_delete()</code>, which allows tasks to be removed from the system and their TCB (Task Control Block) slots to be returned to the pool for reuse.</p>
+
+      <h2 id="tcb-pool">TCB Pool Architecture</h2>
+
+      <h3>Previous Design (Pre-deletion)</h3>
+      <p>Originally, TCB slots were allocated sequentially using a simple counter (<code>tcb_used</code>):</p>
+      <ul class="doc-list">
+        <li>Tasks were created in slots 0, 1, 2, … up to <code>CONFIG_MAX_TASKS</code></li>
+        <li>Once allocated, slots were never freed</li>
+        <li>No TCB reuse possible</li>
+      </ul>
+
+      <h3>Current Design (With deletion support)</h3>
+      <p>The TCB pool now uses state-based allocation:</p>
+      <ul class="doc-list">
+        <li>Each TCB has a state field (<code>BR_TASK_INACTIVE</code>, <code>BR_TASK_READY</code>, etc.)</li>
+        <li><code>br_task_create()</code> scans for the first <code>BR_TASK_INACTIVE</code> slot</li>
+        <li><code>br_task_delete()</code> marks the slot as <code>BR_TASK_INACTIVE</code>, returning it to the pool</li>
+        <li>Slots can be reused indefinitely</li>
+      </ul>
+
+      <h2 id="api">API: <code>br_task_delete()</code></h2>
+      <pre><code class="language-c">br_err_t br_task_delete(br_tid_t tid);</code></pre>
+
+      <h3>Parameters</h3>
+      <ul class="doc-list">
+        <li><code>tid</code> — Task ID of the task to delete</li>
+      </ul>
+
+      <h3>Return Values</h3>
+      <div class="table-wrapper">
+        <table class="specs-table">
+          <thead><tr><th>Return</th><th>Condition</th></tr></thead>
+          <tbody>
+            <tr><td><code>BR_OK</code></td><td>Task successfully deleted</td></tr>
+            <tr><td><code>BR_ERR_INVALID</code></td><td>Task ID out of range, task already inactive, or attempting to delete the currently running task</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Behavior</h3>
+      <ol class="doc-list doc-list-ordered">
+        <li><strong>Validation:</strong> Checks if the task ID is valid and the task exists</li>
+        <li><strong>Self-deletion prevention:</strong> Cannot delete the currently running task</li>
+        <li><strong>Queue removal:</strong> Removes the task from ready queue if present</li>
+        <li><strong>Cleanup:</strong> Clears all TCB fields</li>
+        <li><strong>Slot return:</strong> Marks the slot as <code>BR_TASK_INACTIVE</code> for reuse</li>
+      </ol>
+
+      <div class="doc-note">
+        <strong>Note:</strong> A task cannot delete itself. To implement task self-termination, use a supervisor task pattern — see examples below.
+      </div>
+
+      <h2 id="examples">Examples</h2>
+
+      <h3>Basic Task Deletion</h3>
+      <pre><code class="language-c">br_tid_t worker_tid;
+static uint8_t worker_stack[512];
+
+void worker_task(void *arg) {
+    /* Do work */
+    br_sleep_ms(100);
+    /* Task completes, but stays in system until deleted */
+}
+
+void main_task(void *arg) {
+    /* Create worker */
+    br_task_create(&worker_tid, "worker", worker_task, NULL,
+                   5, worker_stack, sizeof(worker_stack));
+
+    /* Wait for worker to complete */
+    br_sleep_ms(200);
+
+    /* Delete worker task - slot can be reused */
+    br_task_delete(worker_tid);
+
+    /* Can create new task in the same slot */
+    br_task_create(&worker_tid, "new_worker", another_task, NULL,
+                   5, worker_stack, sizeof(worker_stack));
+}</code></pre>
+
+      <h3>Deleting Suspended Tasks</h3>
+      <pre><code class="language-c">/* Suspend a task */
+br_task_suspend(worker_tid);
+
+/* Delete while suspended */
+br_task_delete(worker_tid);  /* OK - task is not running */</code></pre>
+
+      <h3>Deleting Blocked Tasks</h3>
+      <pre><code class="language-c">/* Task is blocked on semaphore/mutex/sleep */
+br_task_delete(blocked_tid);  /* OK - task is not running */</code></pre>
+
+      <h2 id="details">Implementation Details</h2>
+
+      <h3>Slot Allocation in <code>br_task_create()</code></h3>
+      <pre><code class="language-c">/* Find first free TCB slot */
+br_tcb_t *tcb = NULL;
+for (int i = 0; i < CONFIG_MAX_TASKS; i++) {
+    if (tcb_pool[i].state == BR_TASK_INACTIVE) {
+        tcb = &tcb_pool[i];
+        break;
+    }
+}</code></pre>
+
+      <h3>Task Cleanup Process</h3>
+      <pre><code class="language-c">/* Remove from ready queue if present */
+if (tcb->state == BR_TASK_READY) {
+    br_sched_unready(tcb);
+}
+
+/* Clear all fields */
+tcb->state = BR_TASK_INACTIVE;
+tcb->name = NULL;
+tcb->entry = NULL;
+tcb->arg = NULL;
+tcb->stack_base = NULL;
+tcb->stack_size = 0;
+tcb->stack_canary = NULL;
+tcb->sp = NULL;
+tcb->next = NULL;</code></pre>
+
+      <h2 id="best-practices">Best Practices</h2>
+
+      <h3>Memory Management</h3>
+      <ul class="doc-list">
+        <li><strong>Stack lifetime:</strong> The caller must ensure the stack memory remains valid while the task exists</li>
+        <li><strong>Stack reuse:</strong> After deletion, the same stack buffer can be reused for new tasks</li>
+        <li><strong>No automatic cleanup:</strong> Deleting a task does NOT free its stack — that's the caller's responsibility</li>
+      </ul>
+
+      <h3>Safe Deletion Patterns</h3>
+      <p><strong>Pattern 1: Supervisor-managed workers</strong></p>
+      <pre><code class="language-c">void supervisor(void *arg) {
+    while (1) {
+        br_tid_t worker;
+        create_worker(&worker);
+        wait_for_worker_completion(worker);
+        br_task_delete(worker);  /* Clean up when done */
+    }
+}</code></pre>
+
+      <p><strong>Pattern 2: Task pool</strong></p>
+      <pre><code class="language-c">#define POOL_SIZE 4
+br_tid_t task_pool[POOL_SIZE];
+uint8_t task_stacks[POOL_SIZE][TASK_STACK_SIZE];
+
+void spawn_task(int slot, br_task_entry_t entry) {
+    /* Delete old task if exists */
+    if (task_pool[slot] != 0) {
+        br_task_delete(task_pool[slot]);
+    }
+
+    /* Create new task in slot */
+    br_task_create(&task_pool[slot], "pooled", entry, NULL,
+                   5, task_stacks[slot], TASK_STACK_SIZE);
+}</code></pre>
+
+      <h2 id="limitations">Limitations</h2>
+      <ul class="doc-list">
+        <li><strong>No self-deletion:</strong> Tasks cannot delete themselves</li>
+        <li><strong>No automatic stack cleanup:</strong> Caller manages stack memory</li>
+        <li><strong>No dependency tracking:</strong> Deleting a task holding a mutex/resource requires manual cleanup</li>
+        <li><strong>Idle task protection:</strong> Consider adding protection against deleting critical system tasks</li>
+      </ul>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <span class="nav-logo">bedrock<span>[RTOS]</span></span>
+          <p>A nanokernel RTOS with solid foundations.</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/bedrockRTOS/bedrock-core" target="_blank" rel="noopener">GitHub</a>
+          <a href="./">Docs</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>Author: <strong>AnmiTaliDev</strong> &lt;<a href="mailto:anmitalidev@nuros.org">anmitalidev@nuros.org</a>&gt; · content: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, code: <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="../script.js"></script>
+</body>
+</html>
