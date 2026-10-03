@@ -1,0 +1,306 @@
+---
+import { Code } from 'astro:components';
+import Base from '../layouts/Base.astro';
+
+const quickstart = `git clone --recursive https://github.com/bedrockRTOS/bedrock-core.git
+cd bedrock-core
+chorus && chorus run`;
+
+const example = `#include "bedrock/bedrock.h"
+
+extern void br_uart_puts(const char *s);
+
+static uint8_t stack_a[1024];
+static uint8_t stack_b[1024];
+
+static void task_a(void *arg)
+{
+    (void)arg;
+    while (1) {
+        br_uart_puts("[A] tick\\n");
+        br_sleep_ms(500);
+    }
+}
+
+static void task_b(void *arg)
+{
+    (void)arg;
+    while (1) {
+        br_uart_puts("[B] tock\\n");
+        br_sleep_ms(1000);
+    }
+}
+
+int main(void)
+{
+    br_kernel_init();
+
+    br_task_create(NULL, "task_a", task_a, NULL, 1,
+                   stack_a, sizeof(stack_a));
+    br_task_create(NULL, "task_b", task_b, NULL, 2,
+                   stack_b, sizeof(stack_b));
+
+    br_kernel_start();
+}`;
+
+const principles = [
+  {
+    title: 'Static allocation',
+    text: 'The kernel does not call malloc. Task control blocks are a fixed array. Stacks, queue buffers and IPC objects come from the caller.',
+  },
+  {
+    title: 'Alarm-driven time',
+    text: 'The kernel keeps one sorted sleep list and asks the HAL for a one-shot alarm at the earliest wake time. Time is a 64-bit microsecond counter.',
+  },
+  {
+    title: 'Isolated hardware code',
+    text: 'The kernel reaches hardware only through br_hal.h. Ports live in arch/ and boards/. A new port does not change kernel sources.',
+  },
+];
+
+const facts = [
+  ['Scheduler', 'Preemptive, fixed priority. 8 levels by default, 0 is the highest. Round-robin within a level.'],
+  ['Synchronization', 'Counting semaphores, mutexes with priority inheritance, fixed-size message queues. Priority-ordered wait queues and timeouts on every blocking call.'],
+  ['Tasks', 'Create, suspend, resume, yield. Delete is available as an experimental API.'],
+  ['Diagnostics', 'Stack canary checked on every context switch. br_assert and BR_PANIC with a user panic handler.'],
+  ['Memory', 'Optional fixed-block pool allocator in lib/.'],
+  ['Configuration', 'Kconfig with defconfig and menuconfig, or plain -D flags.'],
+  ['Targets', 'ARM Cortex-M3 on QEMU lm3s6965evb. x86-64 Linux host port for tests.'],
+  ['Language', 'C11, built with -Wall -Wextra -Werror.'],
+];
+
+const projects = [
+  {
+    name: 'bedrock-core',
+    lang: 'C',
+    license: 'GPL-3.0',
+    text: 'The kernel, HAL ports, pool allocator, test programs and documentation.',
+  },
+  {
+    name: 'genesis',
+    lang: 'C',
+    license: 'GPL-3.0',
+    text: 'Bare-metal bootloader for RISC-V, RV32IMA and RV64GC. Does not depend on the rest of bedrock[RTOS].',
+  },
+  {
+    name: 'kconfig-tools',
+    lang: 'Zig',
+    license: 'Unlicense',
+    text: 'Kconfig parser, autoconf.h generator and menuconfig TUI. Used by bedrock-core for configuration.',
+  },
+];
+---
+
+<Base
+  title="bedrock[RTOS]"
+  description="bedrock[RTOS] is a nanokernel real-time operating system written in C11."
+>
+  <section class="hero container">
+    <h1 class="mono">bedrock<span class="brand-bracket">[</span>RTOS<span class="brand-bracket">]</span></h1>
+    <p class="lead">
+      A nanokernel real-time operating system written in C11. Static allocation, alarm-driven time, and a hardware
+      abstraction layer that keeps platform code out of the kernel.
+    </p>
+    <div class="actions">
+      <a class="button primary" href="/docs/getting-started">Get started</a>
+      <a class="button" href="https://github.com/bedrockRTOS/bedrock-core">Source</a>
+    </div>
+    <div class="quickstart">
+      <Code code={quickstart} lang="sh" themes={{ light: 'github-light', dark: 'github-dark' }} />
+    </div>
+  </section>
+
+  <section class="container section">
+    <div class="grid-3">
+      {principles.map((p) => (
+        <div class="principle">
+          <h3>{p.title}</h3>
+          <p class="muted">{p.text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="container section split">
+    <div>
+      <h2>Kernel</h2>
+      <dl class="facts">
+        {facts.map(([term, desc]) => (
+          <div>
+            <dt>{term}</dt>
+            <dd class="muted">{desc}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <div>
+      <h2>Example</h2>
+      <p class="muted small">Two tasks at different priorities. Shortened from <code>examples/main.c</code>.</p>
+      <Code code={example} lang="c" themes={{ light: 'github-light', dark: 'github-dark' }} />
+    </div>
+  </section>
+
+  <section class="container section">
+    <h2>Projects</h2>
+    <div class="grid-3">
+      {projects.map((p) => (
+        <a class="card" href={`https://github.com/bedrockRTOS/${p.name}`}>
+          <span class="card-title mono">{p.name}</span>
+          <span class="card-text muted">{p.text}</span>
+          <span class="card-meta mono muted">{p.lang} · {p.license}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    padding-top: 6rem;
+    padding-bottom: 4rem;
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 7vw, 4.5rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    margin: 0;
+  }
+
+  .lead {
+    max-width: 40rem;
+    font-size: 1.15rem;
+    color: var(--muted);
+    margin: 1.5rem 0 2rem;
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .quickstart {
+    max-width: 36rem;
+    margin-top: 2.5rem;
+  }
+
+  .section {
+    padding-top: 4rem;
+    padding-bottom: 1rem;
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+  }
+
+  h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 0 0 1.5rem;
+  }
+
+  h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+  }
+
+  .principle p {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .split > div {
+    min-width: 0;
+  }
+
+  .facts {
+    margin: 0;
+  }
+
+  .facts > div {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.925rem;
+  }
+
+  .facts > div:first-child {
+    padding-top: 0;
+  }
+
+  dt {
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .small {
+    font-size: 0.9rem;
+    margin: -1rem 0 1rem;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: border-color 0.15s;
+  }
+
+  .card:hover {
+    border-color: var(--muted);
+  }
+
+  .card-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  .card-text {
+    font-size: 0.925rem;
+    flex: 1;
+  }
+
+  .card-meta {
+    font-size: 0.75rem;
+  }
+
+  @media (max-width: 860px) {
+    .grid-3,
+    .split {
+      grid-template-columns: 1fr;
+    }
+
+    .hero {
+      padding-top: 4rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .facts > div {
+      grid-template-columns: 1fr;
+      gap: 0.25rem;
+    }
+  }
+</style>

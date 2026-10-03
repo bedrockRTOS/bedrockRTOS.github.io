@@ -1,0 +1,60 @@
+---
+const path = Astro.url.pathname;
+
+const links = [
+  { href: '/docs/getting-started', label: 'Docs', active: path.startsWith('/docs') },
+  { href: '/roadmap', label: 'Roadmap', active: path.startsWith('/roadmap') },
+];
+---
+
+<header class="header">
+  <div class="container inner">
+    <a href="/" class="logo mono">bedrock<span class="brand-bracket">[</span>RTOS<span class="brand-bracket">]</span></a>
+    <nav>
+      {links.map((link) => (
+        <a href={link.href} class:list={[{ active: link.active }]}>{link.label}</a>
+      ))}
+      <a href="https://github.com/bedrockRTOS">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 3.5rem;
+  }
+
+  .logo {
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: 1.5rem;
+    font-size: 0.925rem;
+  }
+
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  nav a:hover,
+  nav a.active {
+    color: var(--fg);
+  }
+</style>

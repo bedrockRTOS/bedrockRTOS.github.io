@@ -1,0 +1,285 @@
+---
+import Base from '../layouts/Base.astro';
+
+const core = [
+  {
+    version: '0.1.0',
+    title: 'Stable kernel API and test infrastructure',
+    done: [
+      'Public API in bedrock.h marked as stable or experimental',
+      'Host-native HAL for x86-64 Linux',
+      'Unit tests for tasks, scheduler, semaphore, mutex, message queue, sleep list and pool allocator',
+    ],
+    todo: [
+      'CI pipeline on GitHub Actions: Cortex-M build and host tests',
+      'br_version.h with version macros',
+    ],
+  },
+  {
+    version: '0.2.0',
+    title: 'RISC-V port',
+    todo: [
+      'arch/riscv32 with CLINT mtime/mtimecmp timer, RV32I context switch and mstatus.MIE interrupt control',
+      'boards/qemu-riscv32-virt with linker script, startup code and 16550 UART',
+      'Same examples/main.c running on both architectures',
+      'RISC-V target in chorus.build and Kconfig, CI for both architectures',
+    ],
+  },
+  {
+    version: '0.3.0',
+    title: 'Shell and introspection',
+    todo: [
+      'Interrupt-driven UART receive',
+      'Shell with line editing and commands: tasks, mem, uptime, version, reboot',
+      'br_console formatted output',
+      'Stack high-water mark, per-task CPU statistics, idle hook',
+    ],
+  },
+  {
+    version: '0.4.0',
+    title: 'Driver model',
+    todo: [
+      'br_device_t with register and find, and open, close, read, write, ioctl operations',
+      'GPIO, SPI, I2C and interrupt-driven UART drivers',
+      'Timer and counter driver for PWM and capture',
+      'Driver authoring guide',
+    ],
+  },
+  {
+    version: '0.5.0',
+    title: 'Filesystem module',
+    todo: [
+      'Block device HAL',
+      'littlefs integration or a minimal FAT reader',
+      'Thin VFS layer: mount, open, read, write, close',
+      'RAM-backed block device for QEMU tests',
+    ],
+  },
+  {
+    version: '0.6.0',
+    title: 'Networking module',
+    todo: [
+      'Network interface HAL',
+      'lwIP, picoTCP or a minimal UDP/IP stack',
+      'Socket-like API, loopback interface, QEMU network backend',
+      'UDP echo server example',
+    ],
+  },
+  {
+    version: '0.7.0',
+    title: 'Third architecture and real hardware',
+    todo: [
+      'One of AVR, x86 or Xtensa',
+      'Real boards for ARM and RISC-V, for example STM32F4-Discovery and Sipeed Longan Nano',
+    ],
+  },
+  {
+    version: '0.8.0',
+    title: 'Memory protection',
+    todo: [
+      'MPU on Cortex-M and PMP on RISC-V, per-task regions',
+      'Unprivileged tasks with a system call interface',
+      'Fault handlers with diagnostic output',
+      'Kernel code audit',
+    ],
+  },
+  {
+    version: '0.9.0',
+    title: 'API freeze',
+    todo: [
+      'No breaking changes to bedrock.h after this version',
+      'Complete API reference and a getting-started tutorial',
+      'Benchmarks: context switch, interrupt latency, IPC throughput, footprint',
+      'Static analysis and release notes template',
+    ],
+  },
+];
+
+const genesis = [
+  {
+    version: '0.1.0',
+    title: 'Minimum bootloader',
+    done: [
+      'RV32IMA and RV64GC from one codebase',
+      'M-mode bare-metal and S-mode via OpenSBI',
+      'NS16550A UART, CLINT timer, logger, panic handler',
+      'make targets: build, run, debug, size, disasm, clean',
+    ],
+  },
+  { version: '0.2.0', title: 'DTB parsing and memory map', todo: ['Read-only FDT parser, memory and UART discovery'] },
+  { version: '0.3.0', title: 'Kernel image loading', todo: ['Header validation, relocation, hartid and DTB in a0/a1'] },
+  { version: '0.4.0', title: 'VirtIO block device', todo: ['MMIO transport, polling block driver, kernel load from disk'] },
+  { version: '0.5.0', title: 'Configuration and multi-boot', todo: ['INI config, boot menu over UART, fallback entry'] },
+];
+
+type Milestone = { version: string; title: string; done?: string[]; todo?: string[] };
+
+function status(m: Milestone) {
+  if (!m.todo || m.todo.length === 0) return 'Done';
+  if (m.done && m.done.length > 0) return 'In progress';
+  return 'Planned';
+}
+
+const sections = [
+  { name: 'bedrock-core', source: 'https://github.com/bedrockRTOS/bedrock-core/blob/master/ROADMAP.md', items: core },
+  { name: 'genesis', source: 'https://github.com/bedrockRTOS/genesis/blob/main/ROADMAP.md', items: genesis },
+];
+---
+
+<Base title="Roadmap" description="Planned versions of bedrock-core and genesis.">
+  <div class="container page">
+    <h1>Roadmap</h1>
+    <p class="muted intro">Summary of the roadmap files in each repository. bedrock-core is at 0.0.3.</p>
+
+    {sections.map((section) => (
+      <section>
+        <div class="section-head">
+          <h2 class="mono">{section.name}</h2>
+          <a class="muted" href={section.source}>ROADMAP.md</a>
+        </div>
+        <ol class="milestones">
+          {section.items.map((m) => (
+            <li>
+              <div class="meta">
+                <span class="version mono">{m.version}</span>
+                <span class:list={['status', status(m).toLowerCase().replace(' ', '-')]}>{status(m)}</span>
+              </div>
+              <div>
+                <h3>{m.title}</h3>
+                <ul>
+                  {m.done?.map((item) => <li class="done">{item}</li>)}
+                  {m.todo?.map((item) => <li>{item}</li>)}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<style>
+  .page {
+    max-width: 52rem;
+    padding-top: 3rem;
+  }
+
+  h1 {
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.5rem;
+  }
+
+  .intro {
+    margin: 0 0 3rem;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+    margin-top: 3rem;
+  }
+
+  .section-head a {
+    font-size: 0.85rem;
+    text-decoration: none;
+  }
+
+  h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .milestones {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .milestones > li {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    gap: 1.5rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .version {
+    font-weight: 600;
+  }
+
+  .status {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .status.in-progress,
+  .status.done {
+    color: var(--accent);
+  }
+
+  h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.925rem;
+    color: var(--muted);
+  }
+
+  ul li {
+    position: relative;
+    padding-left: 1.25rem;
+    margin: 0.3rem 0;
+  }
+
+  ul li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 1px solid var(--muted);
+    border-radius: 2px;
+  }
+
+  ul li.done {
+    color: var(--fg);
+  }
+
+  ul li.done::before {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  @media (max-width: 600px) {
+    .milestones > li {
+      grid-template-columns: 1fr;
+      gap: 0.5rem;
+    }
+
+    .meta {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.75rem;
+    }
+  }
+</style>
